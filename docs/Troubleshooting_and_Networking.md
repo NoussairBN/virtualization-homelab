@@ -1,65 +1,71 @@
-# Résolution des Problèmes et Architecture Réseau (Troubleshooting)
+# 🛠️ Résolution des Problèmes et Architecture Réseau (Troubleshooting)
 
-Ce document récapitule les problèmes techniques majeurs rencontrés lors du laboratoire (issus des logs de conversation) et détaille l'investigation et les solutions apportées. C'est une excellente démonstration de dépannage en environnement de virtualisation.
-
----
-
-## 1. L'Erreur Fatale : Échec de l'Installation VCSA (Phase 2)
-
-Le problème le plus bloquant a été rencontré lors de la configuration du vCenter. La **Phase 1 (Déploiement)** s'est déroulée avec succès, mais la **Phase 2 (Configuration SSO et Services)** s'est soldée par une erreur fatale, forçant l'installeur à s'interrompre.
-
-### Diagnostic et Investigation (Méthode de l'Ingénieur)
-Pour comprendre l'échec de la Phase 2, plusieurs tests réseau ont été lancés depuis l'hôte Windows vers le réseau virtuel :
-
-1. **Test de Connectivité (Ping)**
-   ```cmd
-   C:\Windows\System32>ping 192.168.1.121
-   Reply from 192.168.1.121: bytes=32 time<1ms TTL=64
-   ```
-   *Résultat* : Le VCSA était bien allumé et joignable sur le réseau.
-
-2. **Test du Relais DNS (nslookup)**
-   L'installation de la Phase 2 vérifie impérativement les certificats et tente de résoudre le nom de l'appliance. Le serveur DNS renseigné lors de la Phase 1 était `192.168.1.1` (La passerelle vers la machine hôte).
-   ```cmd
-   C:\Windows\System32>nslookup google.com 192.168.1.1
-   Server:  UnKnown
-   Address:  192.168.1.1
-   *** UnKnown can't find google.com: No response from server
-   ```
-   *Résultat (La cause racine)* : Le serveur DNS `192.168.1.1` ne fournissait aucune réponse. La carte réseau virtuelle VMnet8 de Windows ne possède pas de service DNS. L'installation de vCenter effectuait donc un "Timeout DNS" et plantait.
-
-### La Solution Appliquée
-Pour corriger cela, la VM vCenter corrompue a été supprimée de l'ESXi (Clic droit > Supprimer du disque), et l'installation de la Phase 1 a été relancée avec deux ajustements vitaux :
-1. **Champ FQDN** : Laissé totalement **vide**. Cela empêche le script d'installation de chercher à valider un nom de domaine inexistant.
-2. **Serveurs DNS** : Remplacé par **`192.168.1.2`**. Dans VMware Workstation (mode NAT), l'adresse `.2` abrite le véritable moteur de routage interne et le relais DNS.
+L'administration d'une infrastructure vSphere nécessite souvent de dépanner des problèmes matériels virtuels ou de réseau. Ce document recense les erreurs rencontrées lors du laboratoire et les solutions pour les contourner.
 
 ---
 
-## 2. Problème de Connexion à l'ESXi : Le Piège du Wi-Fi
+## 1. Problèmes d'Architecture Réseau (DNS & VCSA)
 
-Un autre incident intéressant s'est produit : l'interface web de l'ESXi (`192.168.1.120`) affichait une erreur `ERR_CONNECTION_TIMED_OUT` dans le navigateur, malgré le fait que la VM semblait fonctionner parfaitement dans VMware Workstation.
+L'erreur la plus bloquante (bien qu'il n'y ait pas de capture visuelle directe, elle a été retracée dans les logs de ligne de commande Windows) est l'échec de la Phase 2 de VCSA causée par un problème DNS.
 
-### L'Explication : Le Changement de Réseau Physique
-Ce problème survient typiquement lors d'un changement de connexion physique (ex: passage du Wi-Fi de l'école à celui de la maison).
-Si la VM ESXi était configurée en mode **Bridged (Pont)**, elle attendait d'être directement connectée au routeur physique. Le changement de lieu a changé le sous-réseau physique, isolant ainsi l'ESXi dont l'IP était fixée à `192.168.1.120`.
-
-### Le Mode "NAT" (VMnet8) et le bouton "Restore Defaults"
-L'infrastructure a été basculée en mode **NAT (Network Address Translation)** pour l'isoler du Wi-Fi instable.
-Cependant, l'utilisation du bouton *Restore defaults* dans le Virtual Network Editor de VMware a causé un autre problème : il a supprimé le sous-réseau `192.168.1.0/24` pour générer une nouvelle plage aléatoire (ex: `192.168.227.0/24`).
-
-**Correction :** 
-Il a fallu ouvrir le *Virtual Network Editor*, sélectionner *VMnet8*, et forcer manuellement le champ **Subnet IP** à `192.168.1.0` pour que le PC hôte puisse à nouveau "parler" avec l'ESXi.
+L'utilisation de la commande `nslookup google.com 192.168.1.1` retournait `No response from server`.
+**La Solution** : Utiliser l'IP `192.168.1.2` comme serveur DNS, car c'est le routeur virtuel NAT de VMware Workstation qui agit comme relais DNS.
 
 ---
 
-## 3. Gestion des Identifiants (Rappel de Sécurité)
+## 2. Erreurs Matérielles (Virtualisation Imbriquée)
 
-Dans cette infrastructure, la gestion stricte des identifiants est primordiale pour ne pas se retrouver bloqué :
+### L'Erreur Intel VT-x
+Lorsqu'on tente de démarrer une machine virtuelle cliente (Windows ou Ubuntu) à l'intérieur de l'ESXi (qui est lui-même une VM), VMware peut afficher cette erreur bloquante :
+![Erreur VTX Windows](../../assets/images/Troubleshoot_03_VTX_Error_Windows.png)
+![Erreur VTX Ubuntu](../../assets/images/Troubleshoot_04_VTX_Error_Ubuntu.png)
 
-| Interface ciblée | Compte à utiliser | Contexte |
-| :--- | :--- | :--- |
-| **ESXi (DCUI & Web)** | `root` | Administration du serveur physique bare-metal. |
-| **VCSA (Console OS / VAMI :5480)** | `root` | Administration du système d'exploitation Linux Appliance. |
-| **vCenter (vSphere Client :443)** | `administrator@vsphere.local` | Administration globale de l'infrastructure vSphere (SSO). |
+**La Solution** : Il faut éteindre la machine virtuelle ESXi parente dans VMware Workstation, aller dans les paramètres de son processeur virtuel (Processors), et cocher l'option **"Virtualize Intel VT-x/EPT or AMD-V/RVI"**. Cela permet à l'ESXi de propager les instructions de virtualisation CPU à ses propres VMs.
 
-*(Une tentative de connexion au vSphere Client avec le compte `root` affichera inévitablement une erreur "Invalid credentials").*
+### Erreur "Operating System not found"
+Si une VM ne trouve aucun média de démarrage, elle échouera sur un écran noir "Operating System not found".
+![OS Not Found Console](../../assets/images/Troubleshoot_12_OS_Not_Found.png)
+![OS Not Found Summary](../../assets/images/Troubleshoot_13_OS_Not_Found_Summary.png)
+
+**La Solution** : Il faut s'assurer qu'un ISO est bien monté dans le lecteur CD/DVD virtuel (via le Datastore) ou que l'OS a été installé correctement. Il est aussi parfois nécessaire de forcer le boot BIOS/EFI dans les paramètres de la VM.
+
+### Erreurs de Verrouillage du CD-ROM
+Très fréquente lors de l'installation de VMware Tools ou de l'éjection d'un ISO : le système d'exploitation invité (Guest OS) verrouille le lecteur CD-ROM. vSphere remonte des avertissements dans l'interface.
+![Alerte CDROM Verrouillé 1](../../assets/images/Troubleshoot_06_CDROM_Locked.png)
+![Alerte CDROM Verrouillé 2](../../assets/images/Troubleshoot_07_CDROM_Locked_Alt1.png)
+![Alerte CDROM Verrouillé 3](../../assets/images/Troubleshoot_08_CDROM_Locked_Alt2.png)
+
+---
+
+## 3. Erreurs liées à la Gestion du vCenter et du Cluster
+
+### Échec d'Ajout d'Hôte
+Si l'hôte ESXi n'arrive pas à être contacté par vCenter (généralement à cause du changement de réseau Bridged/NAT ou d'une faute de frappe dans l'IP), une erreur "Cannot contact the specified host" s'affiche.
+![Erreur d'ajout d'hôte](../../assets/images/Troubleshoot_01_Add_Host_Error.png)
+
+### Erreurs vLCM / Image de Base manquante
+Lors de l'ajout d'un hôte ou la création d'un cluster en utilisant la nouvelle gestion de cycle de vie basée sur une image unique (vLCM), le processus bloquera si aucune image ESXi de base n'est configurée dans le dépôt (Repository).
+![Erreur de cluster vLCM](../../assets/images/Troubleshoot_14_Cluster_Image_Missing.png)
+![Erreur ajout hôte vLCM](../../assets/images/Troubleshoot_02_vLCM_Image_Error.png)
+**La Solution** : Télécharger et importer l'image de base ESXi de VMware, ou utiliser l'ancienne méthode VUM (Baselines).
+
+### Échec de basculement vSphere HA (Failover)
+Dans un cluster, si l'hôte de secours n'a pas assez de ressources ou de réseau compatible pour redémarrer une VM tombée, HA remontera une erreur de *Failover Failed*.
+![Erreur HA Failover](../../assets/images/Troubleshoot_15_HA_Failover_Failed.png)
+
+---
+
+## 4. Erreurs vMotion (Migration)
+
+### Incompatibilité CPU (EVC)
+Lorsqu'on tente de migrer une VM d'un hôte Intel vers un hôte AMD (ou vers une ancienne génération de CPU), vMotion bloquera avec une erreur de compatibilité matérielle.
+![Erreur Compatibilité vMotion](../../assets/images/Troubleshoot_05_Migration_Compatibility.png)
+**La Solution** : Activer le mode **EVC** (Enhanced vMotion Compatibility) au niveau du Cluster pour masquer les jeux d'instructions CPU trop récents.
+
+### Échec de Reconfiguration et de Périphériques
+Si un fichier de disque dur ou de CD-ROM est stocké localement sur l'hôte source (ex: un ISO sur le Datastore local), la validation de vMotion affiche un avertissement, car l'hôte de destination ne pourra pas y accéder.
+![Erreur Migration CDROM Backing](../../assets/images/Troubleshoot_10_Migration_CDROM_Backing.png)
+![Avertissement Migration Storage](../../assets/images/Troubleshoot_11_Migration_Storage_Warning.png)
+
+De même, modifier un contrôleur à chaud (comme un contrôleur SATA) peut échouer.
+![Erreur Reconfigure VM](../../assets/images/Troubleshoot_09_Reconfigure_VM_Failed.png)

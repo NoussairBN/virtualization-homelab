@@ -1,84 +1,121 @@
-# TP2 : Déploiement et Configuration de VCSA (vCenter Server Appliance)
+# TP2 : vSphere - Déploiement VCSA, Clusters, et vMotion
 
-L'appliance vCenter Server (VCSA) est le chef d'orchestre de notre infrastructure virtuelle. Elle s'installe sous la forme d'une machine virtuelle Linux préconfigurée, déployée directement sur l'hôte ESXi préparé lors du TP1.
-
-Le processus d'installation de VCSA est strict et se divise obligatoirement en deux phases (Stages).
+L'appliance vCenter Server (VCSA) est le chef d'orchestre de notre infrastructure virtuelle. Une fois déployé, il nous permet de configurer des fonctionnalités d'entreprise avancées comme la Haute Disponibilité (HA), l'équilibrage de charge (DRS) et la migration à chaud (vMotion).
 
 ---
 
-## 🚀 Phase 1 : Déploiement de l'Appliance (Stage 1)
+## 1. Déploiement de l'Appliance VCSA
 
-Durant cette première phase, l'installeur (lancé depuis le PC Windows) envoie l'image système (OVF) au serveur ESXi pour créer la machine virtuelle.
+Le processus d'installation de VCSA est strict et se divise obligatoirement en deux phases (Stages). 
 
-1. **Lancement de l'installeur** : Depuis le dossier `vcsa-ui-installer/win32` du support d'installation de vCenter, nous exécutons `installer.exe` et sélectionnons l'option **Install**.
+### Phase 1 : Déploiement (Stage 1)
+Durant cette première phase, l'installeur envoie l'image système au serveur ESXi pour créer la machine virtuelle.
+Lors de l'installation, nous devons spécifier **l'hôte cible** (notre ESXi fraîchement installé) qui hébergera la VM vCenter.
 
-![Lancement Installer VCSA](../assets/images/VCSA_03_Console_DCUI.png)
+![Cible de Déploiement VCSA](../../assets/images/VCSA_01_Deployment_Target.png)
 
-2. **Cible de Déploiement** : L'installeur nous demande où créer la VM. Nous renseignons l'adresse IP de notre hôte ESXi (`192.168.1.120`) ainsi que le mot de passe `root` défini au TP1.
+Une fois l'installation terminée, la machine virtuelle Linux de l'appliance est allumée. Sa console peut être vue depuis l'interface ESXi, bien que l'administration principale se fera désormais via une page web.
 
-![Cible ESXi](../assets/images/vMotion_01_Migrate_Compute.png)
+![Console DCUI du VCSA](../../assets/images/VCSA_03_Console_DCUI.png)
 
-3. **Nom de l'Appliance et Mot de Passe** : Nous donnons un nom à la VM (par exemple `vCenter`) et définissons le mot de passe du compte `root` de cette nouvelle machine Linux. (À ne pas confondre avec le futur compte administrateur du domaine vSphere).
+### Phase 2 : Configuration (Stage 2)
+La Phase 2 configure la base de données, les certificats et l'annuaire d'authentification (`vsphere.local`). 
+Lorsque cette étape affiche un succès total, notre vCenter est opérationnel.
 
-![Configuration VCSA](../assets/images/Troubleshoot_05_Migration_Compatibility.png)
-
-4. **Taille de Déploiement et Stockage** : Pour un environnement de laboratoire, la taille **Tiny** (12 Go de RAM) est largement suffisante. Nous choisissons d'installer la VM sur le `datastore1` de l'hôte ESXi.
-
-5. **Configuration Réseau (Étape Critique)** :
-   C'est l'étape où les erreurs sont les plus fréquentes (voir le document Troubleshooting).
-   - **FQDN** : Laissé vide pour éviter les résolutions DNS impossibles en labo.
-   - **IP address** : `192.168.1.121`
-   - **Subnet Mask** : `255.255.255.0`
-   - **Default Gateway** : `192.168.1.1`
-   - **DNS Servers** : `192.168.1.2` (Le relais virtuel de VMware Workstation).
-
-![Configuration Réseau VCSA](../assets/images/Troubleshoot_06_CDROM_Locked.png)
-
-Après validation, le déploiement commence. Les fichiers sont copiés via le réseau vers le Datastore de l'ESXi.
-
-![Progression Stage 1](../assets/images/Troubleshoot_08_CDROM_Locked_Alt2.png)
-
-Une fois la barre à 100%, la Phase 1 est terminée. La VM est allumée sur l'ESXi, mais elle ne possède aucun service configuré.
-
-![Fin Stage 1](../assets/images/Troubleshoot_09_Reconfigure_VM_Failed.png)
+![Succès du Déploiement](../../assets/images/VCSA_02_Install_Complete.png)
 
 ---
 
-## 🛠️ Phase 2 : Configuration du vCenter (Stage 2)
+## 2. Configuration Initiale du vCenter (Ajout de l'Hôte)
 
-La Phase 2 configure la base de données, les certificats et l'annuaire d'authentification de l'Appliance.
+Le vCenter est vide par défaut. Pour commencer à administrer l'infrastructure, nous devons y ajouter notre hôte ESXi.
 
-![Début Stage 2](../assets/images/Troubleshoot_10_Migration_CDROM_Backing.png)
+1. **Nom et Emplacement** : Nous cliquons sur "Add Host" et renseignons le nom ou l'IP de notre hôte.
+![Ajout d'hôte : Nom](../../assets/images/vCenter_02_Add_Host_Name.png)
 
-1. **Synchronisation du Temps** : Nous choisissons de synchroniser l'heure directement avec l'hôte ESXi pour garantir l'homogénéité temporelle (indispensable pour que les certificats générés ne soient pas rejetés).
+2. **Identifiants de Connexion** : Nous devons fournir les accès `root` pour que vCenter puisse prendre le contrôle de l'ESXi.
+![Ajout d'hôte : Identifiants](../../assets/images/vCenter_03_Add_Host_Credentials.png)
+![Ajout d'hôte : Résumé](../../assets/images/vCenter_04_Add_Host_Summary.png)
+![Ajout d'hôte : Terminé](../../assets/images/vCenter_01_Add_Host.png)
 
-2. **Configuration du Domaine SSO (Single Sign-On)** :
-   Nous créons un nouveau domaine d'authentification propre à notre infrastructure virtuelle :
-   - **SSO domain name** : `vsphere.local`
-   - **SSO username** : `administrator`
-   - **SSO password** : Un mot de passe très robuste.
+3. **Gestion du Cycle de Vie (Lifecycle Management)** : vSphere propose d'utiliser des images (vLCM) ou des baselines (VUM) pour gérer les mises à jour des hôtes.
+![Lifecycle vLCM](../../assets/images/vCenter_05_Host_Lifecycle_Image.png)
+![Lifecycle VUM](../../assets/images/vCenter_06_Host_Lifecycle_VUM.png)
 
-![Configuration SSO](../assets/images/VM_04_Edit_Settings_Client_Device.png)
-
-Après avoir confirmé les avertissements (notamment sur l'impossibilité d'interrompre le processus), l'installation configure les dizaines de services internes de vCenter (vpxd, postgresql, etc.).
-L'opération se termine avec un succès complet !
-
-![Succès Stage 2](../assets/images/vMotion_05_Ready_to_Complete.png)
+4. **Attribution de la Licence** : Enfin, nous lui attribuons une licence d'évaluation valide pour valider l'intégration.
+![Licence d'évaluation](../../assets/images/vCenter_07_Add_Host_License.png)
 
 ---
 
-## 🌐 Prise en Main du vSphere Client
+## 3. Configuration du Cluster (HA & DRS)
 
-Le chef d'orchestre est en ligne. Depuis le PC hôte, nous ouvrons un navigateur vers l'adresse du vCenter : `https://192.168.1.121:443`.
+Pour garantir la résilience de notre infrastructure, nous regroupons nos hôtes dans un **Cluster**.
 
-Nous nous connectons avec l'identifiant global SSO fraîchement créé : `administrator@vsphere.local`.
+1. **Création du Cluster** : Lors de la création, nous activons les deux fonctionnalités maîtresses de vSphere : **DRS** (Distributed Resource Scheduler) et **vSphere HA** (High Availability).
+![Création du Cluster](../../assets/images/Cluster_01_New_Cluster_Basics.png)
 
-![Login vSphere Client](../assets/images/Troubleshoot_14_Cluster_Image_Missing.png)
+2. **Configuration vLCM (Image de base)** : Si nous utilisons la nouvelle méthode de mise à jour, nous pouvons configurer une image de base vide.
+![Image Setup](../../assets/images/Cluster_02_Image_Setup_Empty.png)
+*(Note: vSphere prévient que l'ancienne méthode VUM est dépréciée par rapport à vLCM).*
+![VUM Warning](../../assets/images/Cluster_03_Basics_VUM_Warning.png)
+![Résumé Cluster](../../assets/images/Cluster_04_Review.png)
 
-### Ajout de l'hôte ESXi à l'inventaire
+3. **Le Quickstart du Cluster** : L'assistant Quickstart valide les premières étapes.
+![Quickstart validé](../../assets/images/Cluster_05_Quickstart_Basics.png)
+![Avertissement Quickstart Add Host](../../assets/images/Cluster_07_Quickstart_Add_Host_Warning.png)
 
-Le vCenter est vide par défaut. Pour commencer à administrer l'infrastructure, nous créons un `Datacenter` virtuel, puis nous cliquons sur **Add Host** pour y attacher notre ESXi (`192.168.1.120`).
+4. **Ajout des hôtes au Cluster** : Nous déplaçons notre hôte ESXi dans le cluster, en choisissant de placer toutes ses VMs actuelles dans le pool de ressources racine du cluster.
+![Déplacement de l'hôte](../../assets/images/Cluster_06_Move_Host.png)
 
-Une fois ajouté, nous avons une vue centralisée et complète sur notre hyperviseur et ses futures machines virtuelles. Le déploiement est un succès total !
+5. **Paramétrage Avancé du Cluster** :
+   - **DRS (Distributed Resource Scheduler)** : Nous configurons le DRS en mode **Fully Automated**, permettant à vCenter de migrer les VMs automatiquement si un hôte manque de ressources.
+   ![Configuration DRS](../../assets/images/Cluster_08_DRS_Automation.png)
+   - **HA (High Availability)** : Nous définissons les réponses de basculement. Si un hôte subit une panne de courant, le cluster HA s'assurera de redémarrer les VMs sur les autres hôtes survivants.
+   ![Configuration HA](../../assets/images/Cluster_09_HA_Failures_Responses.png)
 
-![Ajout de l'Hôte](../assets/images/Cluster_09_HA_Failures_Responses.png)
+---
+
+## 4. Gestion des Machines Virtuelles et vMotion
+
+L'un des avantages de vSphere est la gestion unifiée des VMs.
+
+### Gestion d'une VM (Ubuntu)
+Une fois une machine virtuelle Ubuntu installée, le client vSphere affiche un résumé très détaillé de son état de santé.
+*(L'alerte jaune indique généralement que les VMware Tools ne sont pas encore installés).*
+![Résumé VM Ubuntu](../../assets/images/VM_01_Ubuntu_Summary.png)
+
+Pour son utilisation, nous devons gérer ses disques durs virtuels. Ici, nous voyons qu'un disque a été provisionné en format **Thick Provision Lazy Zeroed** (l'espace est réservé sur le datastore, mais les blocs ne sont effacés qu'à la première écriture).
+![Disque Thick Lazy](../../assets/images/VM_06_Disk_Thick_Lazy.png)
+
+Nous gérons également son lecteur CD/DVD. Par exemple, pour installer l'OS, nous connectons un fichier ISO Datastore (ici `ubuntu.iso`).
+![Edit Settings CDROM ISO](../../assets/images/VM_03_Edit_Settings_CDROM.png)
+Puis, une fois l'installation terminée, nous pouvons repasser le lecteur en mode **Client Device** pour le libérer.
+![Edit Settings CDROM Client Device](../../assets/images/VM_04_Edit_Settings_Client_Device.png)
+
+Ensuite, nous pouvons utiliser l'OS invité sans problème (ex: naviguer en FTP sous Ubuntu).
+![Utilisation Ubuntu FTP](../../assets/images/VM_07_Ubuntu_FTP_Browser.png)
+
+### vMotion : Migration à chaud d'une VM
+
+**Prérequis Réseau** : Pour que vMotion fonctionne, le service doit être explicitement activé sur une interface réseau (VMkernel vmk0) de l'hôte ESXi.
+![Configuration vmk0 vMotion](../../assets/images/Network_01_vmk0_vMotion.png)
+
+Une fois activé, nous pouvons effectuer un clic droit sur la VM et choisir **Migrate**.
+![Menu Migrate](../../assets/images/VM_02_Migrate_Menu.png)
+
+L'assistant de migration propose plusieurs options :
+- Changer la ressource de calcul (changer d'hôte).
+![Migrate Compute](../../assets/images/vMotion_01_Migrate_Compute.png)
+- Changer les deux à la fois (Compute et Storage), idéal pour déplacer une VM sans interruption de service vers un autre Datastore et un autre hôte.
+![Migrate Compute & Storage](../../assets/images/vMotion_02_Migrate_Compute_Storage.png)
+
+Nous sélectionnons le stockage cible (le vCenter effectue un contrôle de compatibilité en temps réel).
+![Select Storage Success](../../assets/images/vMotion_03_Select_Storage_Success.png)
+Nous sélectionnons le réseau de destination.
+![Select Network Success](../../assets/images/vMotion_04_Select_Network_Success.png)
+
+Nous vérifions le résumé final et lançons l'opération vMotion.
+![Ready to complete vMotion](../../assets/images/vMotion_05_Ready_to_Complete.png)
+
+La tâche "Relocate virtual machine" s'affiche dans le panneau des tâches récentes du vCenter, déplaçant les données à chaud.
+![Tâche Relocate VM](../../assets/images/VM_05_Relocate_Task.png)

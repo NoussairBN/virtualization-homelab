@@ -4,40 +4,12 @@ Ce document décrit pas à pas la première phase de notre projet d'infrastructu
 
 ## 1. Préparation de la Machine Virtuelle (Hyperviseur Imbriqué)
 
-Dans un environnement de production, ESXi s'installe directement sur le matériel physique d'un serveur (d'où le terme bare-metal). Ici, nous simulons ce serveur matériel en créant une machine virtuelle (Nested Virtualization) sous VMware Workstation.
+Dans un environnement de production, ESXi s'installe directement sur le matériel physique d'un serveur (d'où le terme bare-metal). Ici, nous simulons ce serveur matériel en créant une machine virtuelle sous VMware Workstation.
+La carte réseau de cette machine est attachée au réseau `NAT`. Cela permet à l'ESXi de communiquer avec les futures machines de notre laboratoire (comme le vCenter) sur la plage `192.168.1.0/24`, sans que ce réseau ne soit perturbé par le réseau Wi-Fi physique externe de l'ordinateur.
 
-### Spécifications Matérielles Allouées
-- **Processeurs** : Le minimum requis est de 2 cœurs pour faire tourner l'hyperviseur.
-- **Mémoire RAM** : 12 Go (nécessaire pour pouvoir héberger confortablement la VCSA lors du TP2).
-- **Réseau (VMnet8)** : La carte réseau de cette machine est attachée au réseau `NAT`. Cela permet à l'ESXi de communiquer avec les futures machines de notre laboratoire (comme le vCenter) sur la plage `192.168.1.0/24`, sans que ce réseau ne soit perturbé par le réseau Wi-Fi physique externe de l'ordinateur.
+## 2. Configuration Post-Installation : La Console DCUI
 
-![Configuration Matérielle VM](../assets/images/VCSA_01_Deployment_Target.png)
-*(Aperçu de la configuration de la VM sur VMware Workstation)*
-
-## 2. Démarrage de l'Installation ESXi
-
-Après avoir inséré (virtuellement) l'image ISO d'installation d'ESXi dans le lecteur CD de la machine, nous démarrons la VM.
-
-1. **Boot sur l'ISO** : L'installateur ESXi se charge en mémoire (fond noir avec chargement des modules kernel).
-2. **Acceptation du contrat (EULA)** : Presser `F11` pour accepter les termes.
-3. **Sélection du Disque** : L'installateur scanne les périphériques de stockage disponibles et nous propose le disque virtuel de 40 Go créé précédemment. Ce disque accueillera le système d'exploitation ESXi et deviendra le premier Datastore (`datastore1`).
-
-![Sélection du Disque](../assets/images/VCSA_02_Install_Complete.png)
-
-4. **Choix du Clavier** : Configuration de la disposition (Généralement "French").
-5. **Définition du Mot de Passe Administrateur (`root`)** : Ce mot de passe est essentiel. Il permettra de se connecter à la console locale (DCUI) et à l'interface web. Il doit respecter les règles de complexité.
-
-![Mot de passe Root](../assets/images/vCenter_01_Add_Host.png)
-
-6. **Lancement de l'Installation** : Validation avec `F11`. Une fois l'installation terminée, la machine redémarre (il faut s'assurer d'éjecter virtuellement l'ISO pour éviter de redémarrer sur l'installeur).
-
-![Fin d'installation](../assets/images/Troubleshoot_01_Add_Host_Error.png)
-
-## 3. Configuration Post-Installation : La Console DCUI
-
-Après le redémarrage, l'hyperviseur affiche son écran d'accueil classique jaune et gris : c'est le **DCUI (Direct Console User Interface)**. À ce stade, le serveur a probablement récupéré une adresse IP aléatoire via DHCP. Il faut la fixer en statique.
-
-![Interface DCUI Accueil](../assets/images/vCenter_02_Add_Host_Name.png)
+Après l'installation et le redémarrage, l'hyperviseur affiche son écran d'accueil classique jaune et gris : c'est le **DCUI (Direct Console User Interface)**. À ce stade, le serveur a probablement récupéré une adresse IP aléatoire via DHCP. Il faut la fixer en statique.
 
 ### Saisie des Paramètres Réseau (IPv4)
 
@@ -45,38 +17,8 @@ En pressant `F2`, on accède aux paramètres système après s'être authentifi�
 Nous naviguons vers le menu **Configure Management Network**.
 
 - **Set static IPv4 address and network configuration** :
-  - **Adresse IP** : `192.168.1.120`
-  - **Subnet Mask** : `255.255.255.0`
-  - **Default Gateway** : `192.168.1.2` (Il s'agit de la passerelle NAT gérée par VMware Workstation).
+  - Nous assignons ici l'adresse IP statique (ex: `192.168.100.120` ou `192.168.1.120` selon le sous-réseau).
 
-![Configuration IP](../assets/images/vCenter_03_Add_Host_Credentials.png)
-![Configuration DNS](../assets/images/vCenter_04_Add_Host_Summary.png)
+![Configuration IP depuis le DCUI](../../assets/images/ESXi_01_Network_Config.png)
 
-Après validation et redémarrage du réseau de gestion, l'écran d'accueil du DCUI affiche fièrement la nouvelle adresse IP statique.
-
-![DCUI IP Statique](../assets/images/Troubleshoot_02_vLCM_Image_Error.png)
-
-## 4. Prise en Main via le VMware Host Client
-
-Désormais, l'administration du serveur ne se fait plus via la petite console, mais depuis un navigateur web (situé sur la machine hôte Windows) en tapant l'URL : `https://192.168.1.120`.
-
-*(Le navigateur affichera un avertissement de sécurité, ce qui est normal puisque le certificat auto-signé de l'ESXi n'est pas reconnu par les autorités publiques).*
-
-![Avertissement Certificat](../assets/images/vCenter_05_Host_Lifecycle_Image.png)
-
-Après avoir ignoré l'avertissement de sécurité, l'interface du **VMware Host Client** s'affiche. Nous nous connectons avec l'utilisateur `root`.
-
-![Login Host Client](../assets/images/vCenter_06_Host_Lifecycle_VUM.png)
-![Dashboard Host Client](../assets/images/vCenter_07_Add_Host_License.png)
-
-### Vérification du Système
-
-Depuis ce tableau de bord, on peut vérifier la bonne santé du système :
-- Utilisation de la mémoire et du CPU.
-- Espace de stockage disponible sur le `datastore1` (qui servira dans le TP2 à héberger la VCSA).
-- Configuration des commutateurs virtuels (vSwitch0).
-
-Le socle de base de notre infrastructure est désormais prêt ! Nous pouvons passer à la mise en place du cerveau de notre datacenter : l'Appliance vCenter (VCSA).
-
-![Vue Finale ESXi](../assets/images/Troubleshoot_03_VTX_Error_Windows.png)
-![Validation Datastore](../assets/images/Troubleshoot_04_VTX_Error_Ubuntu.png)
+Une fois le réseau configuré, l'hyperviseur est prêt à héberger des machines virtuelles, et plus particulièrement notre Appliance vCenter (VCSA) qui fera l'objet du TP2.
