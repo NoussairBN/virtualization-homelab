@@ -1,6 +1,6 @@
 # Laboratoire VMware vSphere : Déploiement Complet (ESXi & VCSA)
 
-![Architecture VMware vSphere](../../assets/images/Screenshot 2026-04-30 214111.png)
+![Architecture VMware vSphere](assets/images/Screenshot%202026-04-30%20214111.png)
 *(Note: L'image ci-dessus illustre le début de notre environnement)*
 
 Bienvenue dans le dépôt officiel documentant l'intégralité de mon travail pratique (TP) portant sur la conception, le déploiement et la sécurisation d'une infrastructure de virtualisation basée sur **VMware vSphere 7.0/8.0**. 
