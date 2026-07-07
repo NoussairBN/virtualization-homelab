@@ -19,6 +19,6 @@ Nous naviguons vers le menu **Configure Management Network**.
 - **Set static IPv4 address and network configuration** :
   - Nous assignons ici l'adresse IP statique (ex: `192.168.100.120` ou `192.168.1.120` selon le sous-réseau).
 
-![Configuration IP depuis le DCUI](../../assets/images/ESXi_01_Network_Config.png)
+![Configuration IP depuis le DCUI](../assets/images/ESXi_01_Network_Config.png)
 
 Une fois le réseau configuré, l'hyperviseur est prêt à héberger des machines virtuelles, et plus particulièrement notre Appliance vCenter (VCSA) qui fera l'objet du TP2.
