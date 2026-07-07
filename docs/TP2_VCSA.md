@@ -12,15 +12,15 @@ Durant cette première phase, l'installeur (lancé depuis le PC Windows) envoie 
 
 1. **Lancement de l'installeur** : Depuis le dossier `vcsa-ui-installer/win32` du support d'installation de vCenter, nous exécutons `installer.exe` et sélectionnons l'option **Install**.
 
-![Lancement Installer VCSA](../assets/images/Screenshot%202026-05-09%20161420.png)
+![Lancement Installer VCSA](../assets/images/VCSA_03_Console_DCUI.png)
 
 2. **Cible de Déploiement** : L'installeur nous demande où créer la VM. Nous renseignons l'adresse IP de notre hôte ESXi (`192.168.1.120`) ainsi que le mot de passe `root` défini au TP1.
 
-![Cible ESXi](../assets/images/Screenshot%202026-05-09%20162249.png)
+![Cible ESXi](../assets/images/vMotion_01_Migrate_Compute.png)
 
 3. **Nom de l'Appliance et Mot de Passe** : Nous donnons un nom à la VM (par exemple `vCenter`) et définissons le mot de passe du compte `root` de cette nouvelle machine Linux. (À ne pas confondre avec le futur compte administrateur du domaine vSphere).
 
-![Configuration VCSA](../assets/images/Screenshot%202026-05-09%20162441.png)
+![Configuration VCSA](../assets/images/Troubleshoot_05_Migration_Compatibility.png)
 
 4. **Taille de Déploiement et Stockage** : Pour un environnement de laboratoire, la taille **Tiny** (12 Go de RAM) est largement suffisante. Nous choisissons d'installer la VM sur le `datastore1` de l'hôte ESXi.
 
@@ -32,15 +32,15 @@ Durant cette première phase, l'installeur (lancé depuis le PC Windows) envoie 
    - **Default Gateway** : `192.168.1.1`
    - **DNS Servers** : `192.168.1.2` (Le relais virtuel de VMware Workstation).
 
-![Configuration Réseau VCSA](../assets/images/Screenshot%202026-05-09%20170611.png)
+![Configuration Réseau VCSA](../assets/images/Troubleshoot_06_CDROM_Locked.png)
 
 Après validation, le déploiement commence. Les fichiers sont copiés via le réseau vers le Datastore de l'ESXi.
 
-![Progression Stage 1](../assets/images/Screenshot%202026-05-09%20170807.png)
+![Progression Stage 1](../assets/images/Troubleshoot_08_CDROM_Locked_Alt2.png)
 
 Une fois la barre à 100%, la Phase 1 est terminée. La VM est allumée sur l'ESXi, mais elle ne possède aucun service configuré.
 
-![Fin Stage 1](../assets/images/Screenshot%202026-05-09%20171212.png)
+![Fin Stage 1](../assets/images/Troubleshoot_09_Reconfigure_VM_Failed.png)
 
 ---
 
@@ -48,7 +48,7 @@ Une fois la barre à 100%, la Phase 1 est terminée. La VM est allumée sur l'ES
 
 La Phase 2 configure la base de données, les certificats et l'annuaire d'authentification de l'Appliance.
 
-![Début Stage 2](../assets/images/Screenshot%202026-05-09%20171805.png)
+![Début Stage 2](../assets/images/Troubleshoot_10_Migration_CDROM_Backing.png)
 
 1. **Synchronisation du Temps** : Nous choisissons de synchroniser l'heure directement avec l'hôte ESXi pour garantir l'homogénéité temporelle (indispensable pour que les certificats générés ne soient pas rejetés).
 
@@ -58,12 +58,12 @@ La Phase 2 configure la base de données, les certificats et l'annuaire d'authen
    - **SSO username** : `administrator`
    - **SSO password** : Un mot de passe très robuste.
 
-![Configuration SSO](../assets/images/Screenshot%202026-05-09%20172601.png)
+![Configuration SSO](../assets/images/VM_04_Edit_Settings_Client_Device.png)
 
 Après avoir confirmé les avertissements (notamment sur l'impossibilité d'interrompre le processus), l'installation configure les dizaines de services internes de vCenter (vpxd, postgresql, etc.).
 L'opération se termine avec un succès complet !
 
-![Succès Stage 2](../assets/images/Screenshot%202026-05-09%20172810.png)
+![Succès Stage 2](../assets/images/vMotion_05_Ready_to_Complete.png)
 
 ---
 
@@ -73,7 +73,7 @@ Le chef d'orchestre est en ligne. Depuis le PC hôte, nous ouvrons un navigateur
 
 Nous nous connectons avec l'identifiant global SSO fraîchement créé : `administrator@vsphere.local`.
 
-![Login vSphere Client](../assets/images/Screenshot%202026-05-09%20181438.png)
+![Login vSphere Client](../assets/images/Troubleshoot_14_Cluster_Image_Missing.png)
 
 ### Ajout de l'hôte ESXi à l'inventaire
 
@@ -81,4 +81,4 @@ Le vCenter est vide par défaut. Pour commencer à administrer l'infrastructure,
 
 Une fois ajouté, nous avons une vue centralisée et complète sur notre hyperviseur et ses futures machines virtuelles. Le déploiement est un succès total !
 
-![Ajout de l'Hôte](../assets/images/Screenshot%202026-05-09%20183206.png)
+![Ajout de l'Hôte](../assets/images/Cluster_09_HA_Failures_Responses.png)
